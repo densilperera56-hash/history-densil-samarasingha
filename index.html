@@ -185,7 +185,7 @@
             </div>
 
             <!-- Class Timetable Card on Welcome Page -->
-            <div class="bg-slate-950/60 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-5 mb-7 text-left shadow-xl">
+            <div id="welcomeTimetableCard" class="bg-gradient-to-br from-slate-900/90 via-indigo-950/85 to-slate-900/90 backdrop-blur-md border border-amber-400/30 rounded-2xl p-4 sm:p-5 mb-7 text-left shadow-2xl transition-all duration-1000">
                 <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-white/15">
                     <div class="flex items-center gap-2 text-amber-300 text-sm font-extrabold">
                         <i data-lucide="clock" class="w-4 h-4"></i>
@@ -914,6 +914,34 @@
         };
         let welcomeTimetableSlideIndex = 0;
         let welcomeTimetableAutoTimer = null;
+        let welcomeTimetableColorIndex = 0;
+        const TIMETABLE_COLOR_PALETTES = [
+            {
+                card: 'bg-gradient-to-br from-blue-950/90 via-indigo-900/85 to-slate-900/90 border-cyan-400/40',
+                slide: 'bg-gradient-to-r from-blue-600/85 to-cyan-600/80 border-cyan-300/50',
+                dot: 'bg-cyan-300'
+            },
+            {
+                card: 'bg-gradient-to-br from-emerald-950/90 via-teal-900/85 to-slate-900/90 border-emerald-400/40',
+                slide: 'bg-gradient-to-r from-emerald-600/85 to-teal-600/80 border-emerald-300/50',
+                dot: 'bg-emerald-300'
+            },
+            {
+                card: 'bg-gradient-to-br from-amber-950/90 via-orange-900/85 to-slate-900/90 border-amber-400/40',
+                slide: 'bg-gradient-to-r from-amber-600/85 to-orange-600/80 border-amber-300/50',
+                dot: 'bg-amber-300'
+            },
+            {
+                card: 'bg-gradient-to-br from-purple-950/90 via-fuchsia-900/85 to-slate-900/90 border-fuchsia-400/40',
+                slide: 'bg-gradient-to-r from-purple-600/85 to-fuchsia-600/80 border-fuchsia-300/50',
+                dot: 'bg-fuchsia-300'
+            },
+            {
+                card: 'bg-gradient-to-br from-rose-950/90 via-pink-900/85 to-slate-900/90 border-rose-400/40',
+                slide: 'bg-gradient-to-r from-rose-600/85 to-pink-600/80 border-rose-300/50',
+                dot: 'bg-rose-300'
+            }
+        ];
         const ADMIN_AUTH_DIGEST = Object.freeze({
             len: 6,
             sig: 3792723241
@@ -4106,18 +4134,19 @@ ${currentReportPreviewHtml}
             const dotsEl = document.getElementById('welcomeTimetableDots');
             if (!listEl) return;
             const grades = ['9', '10', '11'];
-            listEl.innerHTML = grades.map(g => {
+            listEl.innerHTML = grades.map((g, idx) => {
                 const item = classTimetable[g] || DEFAULT_TIMETABLE[g];
+                const palette = TIMETABLE_COLOR_PALETTES[(welcomeTimetableColorIndex + idx) % TIMETABLE_COLOR_PALETTES.length];
                 return `
-                    <div class="w-full shrink-0 px-3.5 py-3 rounded-xl bg-white/10 border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div data-tt-slide="${idx}" class="w-full shrink-0 px-3.5 py-3 rounded-xl border shadow-inner flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all duration-1000 ${palette.slide}">
                         <span class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                            <span data-tt-dot="${idx}" class="w-2.5 h-2.5 rounded-full transition-colors duration-1000 ${palette.dot}"></span>
                             ${escapeHtml(g)} ශ්‍රේණිය
                         </span>
-                        <div class="text-xs sm:text-sm font-semibold text-blue-100 sm:text-right">
+                        <div class="text-xs sm:text-sm font-semibold text-white/95 sm:text-right">
                             <span>${escapeHtml(item.day)}</span>
-                            <span class="mx-1.5 text-white/40">|</span>
-                            <span class="text-amber-300 font-bold">${escapeHtml(item.time)}</span>
+                            <span class="mx-1.5 text-white/50">|</span>
+                            <span class="text-amber-200 font-extrabold">${escapeHtml(item.time)}</span>
                         </div>
                     </div>
                 `;
@@ -4145,8 +4174,23 @@ ${currentReportPreviewHtml}
         function updateWelcomeTimetableSliderUI() {
             const listEl = document.getElementById('welcomeTimetableList');
             const dotsEl = document.getElementById('welcomeTimetableDots');
+            const cardEl = document.getElementById('welcomeTimetableCard');
             if (listEl) {
                 listEl.style.transform = `translateX(-${welcomeTimetableSlideIndex * 100}%)`;
+            }
+            if (cardEl) {
+                const activePalette = TIMETABLE_COLOR_PALETTES[(welcomeTimetableColorIndex + welcomeTimetableSlideIndex) % TIMETABLE_COLOR_PALETTES.length];
+                cardEl.className = `${activePalette.card} backdrop-blur-md border rounded-2xl p-4 sm:p-5 mb-7 text-left shadow-2xl transition-all duration-1000`;
+            }
+            if (listEl) {
+                listEl.querySelectorAll('[data-tt-slide]').forEach((slideEl, idx) => {
+                    const palette = TIMETABLE_COLOR_PALETTES[(welcomeTimetableColorIndex + idx) % TIMETABLE_COLOR_PALETTES.length];
+                    slideEl.className = `w-full shrink-0 px-3.5 py-3 rounded-xl border shadow-inner flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all duration-1000 ${palette.slide}`;
+                    const dotEl = slideEl.querySelector('[data-tt-dot]');
+                    if (dotEl) {
+                        dotEl.className = `w-2.5 h-2.5 rounded-full transition-colors duration-1000 ${palette.dot}`;
+                    }
+                });
             }
             if (dotsEl) {
                 Array.from(dotsEl.children).forEach((dot, idx) => {
@@ -4161,6 +4205,7 @@ ${currentReportPreviewHtml}
 
         function goToTimetableSlide(index) {
             welcomeTimetableSlideIndex = ((Number(index) || 0) % 3 + 3) % 3;
+            welcomeTimetableColorIndex = (welcomeTimetableColorIndex + 1) % TIMETABLE_COLOR_PALETTES.length;
             updateWelcomeTimetableSliderUI();
             startWelcomeTimetableAutoSlide();
         }
@@ -4181,6 +4226,7 @@ ${currentReportPreviewHtml}
             welcomeTimetableAutoTimer = setInterval(() => {
                 if (!uiState.hasEnteredApp) {
                     welcomeTimetableSlideIndex = (welcomeTimetableSlideIndex + 1) % 3;
+                    welcomeTimetableColorIndex = (welcomeTimetableColorIndex + 1) % TIMETABLE_COLOR_PALETTES.length;
                     updateWelcomeTimetableSliderUI();
                 }
             }, 4000);
