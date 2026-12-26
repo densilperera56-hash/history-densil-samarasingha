@@ -5010,10 +5010,20 @@ ${currentReportPreviewHtml}
 
                 ${extraPapers.length === 0 ? '' : `
                     <div class="border-t border-slate-200 p-4 bg-emerald-50/40">
-                        <h4 class="text-sm font-extrabold text-emerald-900 mb-3 flex items-center gap-2">
-                            <i data-lucide="file-plus-2" class="w-4 h-4 text-emerald-600"></i>
-                            අමතර පේපර් ලකුණු (Extra Papers - MCQ /40)
-                        </h4>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <h4 class="text-sm font-extrabold text-emerald-900 flex items-center gap-2">
+                                <i data-lucide="file-plus-2" class="w-4 h-4 text-emerald-600"></i>
+                                අමතර පේපර් ලකුණු (Extra Papers - MCQ /40)
+                            </h4>
+                            <button
+                                type="button"
+                                onclick="printExtraPapersReport()"
+                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition inline-flex items-center gap-1.5"
+                            >
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                                <span>Print / PDF</span>
+                            </button>
+                        </div>
                         <div class="overflow-x-auto bg-white border border-emerald-200 rounded-xl">
                             <table class="w-full text-left border-collapse whitespace-nowrap text-xs sm:text-sm">
                                 <thead>
@@ -5078,6 +5088,95 @@ ${currentReportPreviewHtml}
                 `}
             `;
             lucide.createIcons();
+        }
+
+        function printExtraPapersReport() {
+            try {
+                const grade = String(uiState.adminGrade || '9');
+                const students = appData.grades[grade]?.students || [];
+                const extraPapers = Array.isArray(appData.grades[grade]?.extraPapers)
+                    ? appData.grades[grade].extraPapers
+                    : [];
+
+                if (extraPapers.length === 0) {
+                    showToast('Print කිරීමට අමතර පේපර් එකතු කර නොමැත!', 'error');
+                    return;
+                }
+                if (students.length === 0) {
+                    showToast('Print කිරීමට මෙම ශ්‍රේණියේ සිසුන් නොමැත!', 'error');
+                    return;
+                }
+
+                const extraRanks = computeExtraPaperRanks(students, extraPapers);
+                const generatedDate = new Date().toLocaleDateString('si-LK');
+
+                const htmlContent = `
+                    <div style="font-family: 'Noto Sans Sinhala', sans-serif; color: #0f172a; max-width: 960px; margin: 0 auto;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #065f46; padding-bottom: 12px; margin-bottom: 18px;">
+                            <div>
+                                <div style="font-size: 20px; font-weight: 800;">තක්සලාව ඉතිහාස පන්තිය — කොලොන්න</div>
+                                <div style="font-size: 13px; color: #065f46; font-weight: 700; margin-top: 2px;">අමතර පේපර් ලකුණු වාර්තාව (Extra Papers - MCQ /40)</div>
+                                <div style="font-size: 12px; color: #334155; margin-top: 4px;">
+                                    ශ්‍රේණිය: <strong>${escapeHtml(grade)} ශ්‍රේණිය</strong> &nbsp;|&nbsp; සිසුන් ගණන: <strong>${students.length}</strong> &nbsp;|&nbsp; පේපර් ගණන: <strong>${extraPapers.length}</strong>
+                                </div>
+                            </div>
+                            <div style="text-align: right; font-size: 12px;">
+                                <div>නිකුත් කළ දිනය:<br><strong>${escapeHtml(generatedDate)}</strong></div>
+                            </div>
+                        </div>
+
+                        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                            <thead>
+                                <tr>
+                                    <th style="border: 1px solid #cbd5e1; padding: 7px 9px; text-align: center; background: #064e3b; color: #ffffff;">#</th>
+                                    <th style="border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; background: #064e3b; color: #ffffff;">ශිෂ්‍ය අංකය</th>
+                                    <th style="border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; background: #064e3b; color: #ffffff;">සිසුවාගේ නම</th>
+                                    ${extraPapers.map(ep => `
+                                        <th style="border: 1px solid #cbd5e1; padding: 7px 9px; text-align: center; background: #064e3b; color: #ffffff;">${escapeHtml(ep.name)}<br><span style="font-size:10px;font-weight:400;">(/40)</span></th>
+                                        <th style="border: 1px solid #cbd5e1; padding: 7px 9px; text-align: center; background: #78350f; color: #fef3c7;">Rank</th>
+                                    `).join('')}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${students.map((s, idx) => `
+                                    <tr style="background: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                                        <td style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center;">${idx + 1}</td>
+                                        <td style="border: 1px solid #cbd5e1; padding: 6px 8px; font-family: monospace;">${escapeHtml(s.id)}</td>
+                                        <td style="border: 1px solid #cbd5e1; padding: 6px 8px; font-weight: 700;">${escapeHtml(s.name)}</td>
+                                        ${extraPapers.map(ep => {
+                                            const mv = s.exams?.extra?.[ep.id];
+                                            const isAb = isExamMarkAbsent(mv);
+                                            const hasVal = mv !== '' && mv !== undefined && mv !== null;
+                                            const rv = extraRanks[ep.id]?.[s.id] ?? '-';
+                                            return `
+                                                <td style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; font-weight: 700; color: ${isAb ? '#be123c' : '#0f172a'};">
+                                                    ${hasVal ? (isAb ? 'AB' : escapeHtml(String(mv))) : '-'}
+                                                </td>
+                                                <td style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; font-weight: 700; color: ${rv === 'AB' ? '#be123c' : '#92400e'}; background: #fffbeb;">
+                                                    ${rv === 'AB' ? 'AB' : (rv !== '-' ? '#' + escapeHtml(String(rv)) : '-')}
+                                                </td>
+                                            `;
+                                        }).join('')}
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+
+                        <div style="margin-top: 18px; padding-top: 10px; border-top: 1px solid #cbd5e1; text-align: center; font-size: 11px; font-weight: 700; color: #475569;">
+                            HISTORY - DENSIL SAMARASINGHA &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; MOBILE - 0705908431
+                        </div>
+                    </div>
+                `;
+
+                openReportPreviewModal(
+                    `අමතර පේපර් ලකුණු වාර්තාව (${grade} ශ්‍රේණිය)`,
+                    htmlContent,
+                    `Thaksalawa_Extra_Papers_Grade_${grade}.html`
+                );
+            } catch (err) {
+                console.warn('printExtraPapersReport error:', err);
+                showToast('අමතර පේපර් වාර්තාව සූදානම් කිරීමේදී දෝෂයක් ඇති විය.', 'error');
+            }
         }
 
         // TAB 3: STUDENT REGISTRATION, EDIT & DELETE
